@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sentry — CHW Triage Companion (Prototype)</title>
+<style>
+  :root{
+    --navy:#1E2761; --navy-2:#26316E; --teal:#028090; --mint:#02C39A;
+    --ice:#CADCFC; --amber:#E8871E; --red:#C0392B; --yellow:#B7950B; --green:#1E8449;
+    --bg:#F7F9FA; --card:#FFFFFF; --border:#E3E7EC; --text:#1B1B1B; --gray:#5A6570;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Segoe UI', Calibri, Arial, sans-serif; background:var(--bg); color:var(--text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app{ max-width:520px; margin:0 auto; min-height:100vh; background:var(--bg); display:flex; flex-direction:column; box-shadow:0 0 40px rgba(0,0,0,0.08);}
+  header{
+    background:var(--navy); color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:10;
+  }
+  header .brand{ display:flex; align-items:center; gap:10px; }
+  header .brand .logo{
+    width:36px; height:36px; border-radius:50%; background:var(--mint); display:flex; align-items:center; justify-content:center;
+    font-weight:800; color:var(--navy); font-size:16px;
+  }
+  header .brand .name{ font-weight:700; font-size:18px; letter-spacing:0.5px; }
+  header .brand .sub{ font-size:10.5px; color:var(--ice); opacity:0.85; }
+  .hdr-controls{ display:flex; align-items:center; gap:8px; }
+  .pill-btn{
+    background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:20px;
+    padding:6px 10px; font-size:11.5px; cursor:pointer; display:flex; align-items:center; gap:6px;
+  }
+  .pill-btn.online{ background:rgba(2,195,154,0.25); border-color:var(--mint); }
+  .pill-btn.offline{ background:rgba(192,57,43,0.25); border-color:var(--red); }
+  .dot{ width:8px; height:8px; border-radius:50%; }
+  .dot.on{ background:var(--mint); }
+  .dot.off{ background:var(--red); }
+
+  .disclaimer{
+    background:#FFF4E5; color:#7A4B00; font-size:11.5px; padding:8px 16px; text-align:center; border-bottom:1px solid #F0D8A8;
+  }
+
+  nav.tabs{ display:flex; background:#fff; border-bottom:1px solid var(--border); }
+  nav.tabs button{
+    flex:1; padding:12px 4px; background:none; border:none; font-size:13px; font-weight:600; color:var(--gray);
+    cursor:pointer; border-bottom:3px solid transparent;
+  }
+  nav.tabs button.active{ color:var(--navy); border-bottom-color:var(--teal); }
+
+  main{ flex:1; padding:18px 16px 90px; }
+
+  h1.screen-title{ font-size:20px; color:var(--navy); margin:4px 0 4px; font-family:Cambria, Georgia, serif; }
+  p.screen-sub{ font-size:13px; color:var(--gray); margin:0 0 18px; }
+
+  .module-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px;}
+  .module-card{
+    background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 10px; text-align:center;
+    cursor:pointer; transition:transform .1s ease;
+  }
+  .module-card:active{ transform:scale(0.97); }
+  .module-card .icon{ font-size:30px; margin-bottom:8px; }
+  .module-card .label{ font-weight:700; color:var(--navy); font-size:14px; }
+  .module-card .desc{ font-size:11px; color:var(--gray); margin-top:4px; }
+
+  .symptom-card{
+    display:flex; align-items:center; gap:10px; background:var(--card); border:2px solid var(--border);
+    border-radius:12px; padding:12px; margin-bottom:10px; cursor:pointer; user-select:none;
+  }
+  .symptom-card.selected{ border-color:var(--red); background:#FDEDEB; }
+  .symptom-card.selected.tier-yellow{ border-color:var(--yellow); background:#FBF3DA; }
+  .symptom-card .chk{
+    width:22px; height:22px; border-radius:6px; border:2px solid #C7CDD4; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    background:#fff; font-size:14px; color:#fff;
+  }
+  .symptom-card.selected .chk{ background:var(--red); border-color:var(--red); }
+  .symptom-card.selected.tier-yellow .chk{ background:var(--yellow); border-color:var(--yellow); }
+  .symptom-card .txt{ flex:1; font-size:13.5px; line-height:1.35; }
+  .symptom-card .tag{ font-size:9.5px; font-weight:700; padding:2px 6px; border-radius:8px; margin-left:4px;}
+  .tag.red{ background:#F6D8D3; color:var(--red); }
+  .tag.yellow{ background:#F3E3B0; color:#7A5E00; }
+  .speak-btn{
+    width:32px; height:32px; border-radius:50%; border:none; background:#EFF2F5; color:var(--teal); font-size:14px;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer;
+  }
+
+  .section-label{ font-size:11px; font-weight:700; color:var(--teal); text-transform:uppercase; letter-spacing:1px; margin:18px 0 8px; }
+
+  .primary-btn{
+    width:100%; padding:15px; background:var(--navy); color:#fff; border:none; border-radius:12px; font-size:15px; font-weight:700;
+    cursor:pointer; margin-top:8px;
+  }
+  .primary-btn:disabled{ background:#AEB6C2; }
+  .secondary-btn{
+    width:100%; padding:13px; background:#fff; color:var(--navy); border:2px solid var(--navy); border-radius:12px; font-size:14px; font-weight:600;
+    cursor:pointer; margin-top:10px;
+  }
+
+  .result-screen{ text-align:center; padding-top:10px; }
+  .result-badge{
+    width:110px; height:110px; border-radius:50%; margin:10px auto 18px; display:flex; align-items:center; justify-content:center;
+    font-size:44px; color:#fff;
+  }
+  .result-badge.red{ background:var(--red); }
+  .result-badge.yellow{ background:var(--yellow); }
+  .result-badge.green{ background:var(--green); }
+  .result-title{ font-size:26px; font-weight:800; font-family:Cambria, Georgia, serif; }
+  .result-title.red{ color:var(--red); } .result-title.yellow{ color:#8a6d00; } .result-title.green{ color:var(--green); }
+  .result-action{ font-size:14.5px; color:var(--text); margin:10px 0 4px; font-weight:600; }
+  .result-note{ font-size:12.5px; color:var(--gray); margin-bottom:16px; }
+  .findings-box{ text-align:left; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin:14px 0; }
+  .findings-box .f-title{ font-weight:700; font-size:12.5px; color:var(--navy); margin-bottom:6px; }
+  .findings-box ul{ margin:0; padding-left:18px; font-size:12.5px; color:var(--text); }
+  .sms-banner{
+    background:var(--navy); color:#fff; border-radius:10px; padding:10px 12px; font-size:12px; margin:12px 0; display:flex; gap:8px; align-items:center;
+  }
+
+  .queue-item{
+    display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px;
+  }
+  .queue-item .swatch{ width:10px; height:38px; border-radius:4px; flex-shrink:0; }
+  .swatch.red{ background:var(--red);} .swatch.yellow{ background:var(--yellow);} .swatch.green{ background:var(--green);}
+  .queue-item .meta{ flex:1; }
+  .queue-item .meta .id{ font-weight:700; font-size:13px; color:var(--navy); }
+  .queue-item .meta .sub{ font-size:11px; color:var(--gray); }
+  .status-chip{ font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:10px; }
+  .status-chip.queued{ background:#F0E6D2; color:#8a6d00; }
+  .status-chip.synced{ background:#DCF3EA; color:var(--green); }
+  .status-chip.sms{ background:#E4E9FA; color:var(--navy); }
+
+  .empty-state{ text-align:center; color:var(--gray); font-size:13px; padding:40px 10px; }
+
+  .stat-row{ display:flex; gap:10px; margin-bottom:16px; }
+  .stat-box{ flex:1; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center; }
+  .stat-box .num{ font-size:22px; font-weight:800; }
+  .stat-box .lbl{ font-size:10px; color:var(--gray); margin-top:2px; }
+  .stat-box.red .num{ color:var(--red);} .stat-box.yellow .num{ color:var(--yellow);} .stat-box.green .num{ color:var(--green);}
+
+  .lang-toggle{ display:flex; gap:4px; }
+  .lang-toggle button{ background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.3); color:#fff; border-radius:14px; padding:4px 8px; font-size:10.5px; cursor:pointer;}
+  .lang-toggle button.active{ background:var(--mint); color:var(--navy); font-weight:700; border-color:var(--mint); }
+
+  .toast{
+    position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:10px 18px;
+    border-radius:20px; font-size:12.5px; box-shadow:0 4px 20px rgba(0,0,0,0.25); opacity:0; transition:opacity .3s ease; pointer-events:none; z-index:50;
+  }
+  .toast.show{ opacity:1; }
+
+  .back-link{ font-size:12.5px; color:var(--teal); cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <div class="name">Sentry</div>
+        <div class="sub" id="hdrSub">Triage Companion</div>
+      </div>
+    </div>
+    <div class="hdr-controls">
+      <div class="lang-toggle">
+        <button id="langEn" class="active" onclick="setLang('en')">EN</button>
+        <button id="langHi" onclick="setLang('hi')">हिं</button>
+      </div>
+      <button class="pill-btn online" id="connToggle" onclick="toggleConnectivity()">
+        <span class="dot on" id="connDot"></span><span id="connLabel">Online</span>
+      </button>
+    </div>
+  </header>
+  <div class="disclaimer">Prototype for concept demonstration only — not a validated clinical tool. Data stays in this browser tab only.</div>
+  <nav class="tabs">
+    <button id="tabHome" class="active" onclick="showTab('home')">🏠 Home</button>
+    <button id="tabQueue" onclick="showTab('queue')">📋 Cases</button>
+    <button id="tabDash" onclick="showTab('dash')">📊 Supervisor</button>
+  </nav>
+  <main id="main"></main>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ---------------- i18n ---------------- */
+const STR = {
+  en: {
+    sub: "Triage Companion",
+    homeTitle: "Start a household visit",
+    homeSub: "Choose who you are assessing today.",
+    child: "Child", childDesc: "Under 5 years",
+    maternal: "Maternal / Newborn", maternalDesc: "Pregnancy, birth, postpartum",
+    adult: "Adult", adultDesc: "General adult symptoms",
+    checklistSub: "Tap every symptom the patient has right now.",
+    classifyBtn: "Classify this case",
+    saveBtn: "Save case",
+    newCaseBtn: "Start another case",
+    homeBtn: "Back to home",
+    resRedTitle: "RED — Refer Now",
+    resYellowTitle: "YELLOW — Same-Day Visit",
+    resGreenTitle: "GREEN — Home Care",
+    resRedAction: "Send to facility immediately. Do not wait.",
+    resYellowAction: "Advise the family to visit the facility today.",
+    resGreenAction: "Home care with counseling. Schedule routine follow-up.",
+    findingsTitle: "Findings recorded",
+    smsQueued: "No connection detected — an SMS alert to the linked facility has been queued for this red case.",
+    smsSent: "Connected — an SMS alert to the linked facility was sent automatically.",
+    queueEmpty: "No cases saved yet in this session. Start a visit from Home.",
+    dashTitle: "Supervisor view",
+    queueTitle: "Case queue",
+    dashSub: "Aggregate view of cases captured this session.",
+    caseSaved: "Case saved to local queue.",
+    syncing: "Syncing queued cases…",
+    synced: "All queued cases synced to central record.",
+    queuedChip: "Queued (offline)",
+    syncedChip: "Synced",
+    smsChip: "SMS sent",
+    speak: "Play",
+  },
+  hi: {
+    sub: "ट्रायेज साथी",
+    homeTitle: "गृह भ्रमण शुरू करें",
+    homeSub: "आज आप किसकी जांच कर रहे हैं चुनें।",
+    child: "बच्चा", childDesc: "5 वर्ष से कम",
+    maternal: "मातृ / नवजात", maternalDesc: "गर्भावस्था, प्रसव, प्रसवोत्तर",
+    adult: "वयस्क", adultDesc: "सामान्य वयस्क लक्षण",
+    checklistSub: "जो भी लक्षण अभी मौजूद हैं उन्हें चुनें।",
+    classifyBtn: "इस मामले को वर्गीकृत करें",
+    saveBtn: "मामला सहेजें",
+    newCaseBtn: "नया मामला शुरू करें",
+    homeBtn: "होम पर वापस जाएं",
+    resRedTitle: "लाल — तुरंत रेफर करें",
+    resYellowTitle: "पीला — आज ही जाएं",
+    resGreenTitle: "हरा — घरेलू देखभाल",
+    resRedAction: "तुरंत सुविधा केंद्र भेजें। इंतज़ार न करें।",
+    resYellowAction: "परिवार को आज सुविधा केंद्र जाने की सलाह दें।",
+    resGreenAction: "घरेलू देखभाल और सलाह दें। नियमित अनुवर्ती तय करें।",
+    findingsTitle: "दर्ज लक्षण",
+    smsQueued: "कोई कनेक्शन नहीं मिला — इस लाल मामले के लिए सुविधा केंद्र को SMS अलर्ट कतार में रखा गया है।",
+    smsSent: "कनेक्टेड — सुविधा केंद्र को SMS अलर्ट स्वतः भेजा गया।",
+    queueEmpty: "इस सत्र में अभी तक कोई मामला सहेजा नहीं गया।",
+    dashTitle: "सुपरवाइज़र दृश्य",
+    queueTitle: "मामलों की सूची",
+    dashSub: "इस सत्र में दर्ज मामलों का सारांश।",
+    caseSaved: "मामला स्थानीय कतार में सहेजा गया।",
+    syncing: "कतारबद्ध मामले सिंक हो रहे हैं…",
+    synced: "सभी मामले केंद्रीय रिकॉर्ड से सिंक हो गए।",
+    queuedChip: "कतार में (ऑफ़लाइन)",
+    syncedChip: "सिंक हो गया",
+    smsChip: "SMS भेजा गया",
+    speak: "सुनें",
+  }
+};
+let lang = 'en';
+function t(k){ return STR[lang][k]; }
+
+/* ---------------- Protocol data ---------------- */
+const MODULES = {
+  child: {
+    icon: "👶",
+    items: [
+      { id:'c1', tier:'red', en:'Unable to drink or breastfeed', hi:'पी नहीं पा रहा / स्तनपान नहीं कर पा रहा' },
+      { id:'c2', tier:'red', en:'Vomits everything', hi:'हर चीज़ उल्टी कर देता है' },
+      { id:'c3', tier:'red', en:'Convulsions (fits) during this illness', hi:'बीमारी के दौरान दौरे पड़े' },
+      { id:'c4', tier:'red', en:'Lethargic or unconscious / hard to wake', hi:'सुस्त या बेहोश / जगाना मुश्किल' },
+      { id:'c5', tier:'red', en:'Chest indrawing with fast breathing', hi:'तेज़ सांस के साथ छाती धंसना' },
+      { id:'c6', tier:'yellow', en:'Fever, no other danger sign', hi:'बुखार, कोई अन्य खतरे का संकेत नहीं' },
+      { id:'c7', tier:'yellow', en:'Fast breathing alone', hi:'सिर्फ तेज़ सांस' },
+      { id:'c8', tier:'yellow', en:'Some dehydration (thirsty, dry mouth)', hi:'हल्का निर्जलीकरण (प्यास, सूखा मुंह)' },
+      { id:'c9', tier:'yellow', en:'Ear pain with discharge', hi:'कान में दर्द और स्राव' },
+      { id:'c10', tier:'green', en:'Mild cough or cold only', hi:'सिर्फ हल्की खांसी या जुकाम' },
+      { id:'c11', tier:'green', en:'Feeding normally, active and alert', hi:'सामान्य रूप से खा रहा, सक्रिय और सचेत' },
+    ]
+  },
+  maternal: {
+    icon: "🤰",
+    items: [
+      { id:'m1', tier:'red', en:'Heavy vaginal bleeding', hi:'भारी योनि रक्तस्राव' },
+      { id:'m2', tier:'red', en:'Severe headache with blurred vision', hi:'तेज़ सिरदर्द के साथ धुंधला दिखना' },
+      { id:'m3', tier:'red', en:'Convulsions (fits)', hi:'दौरे पड़ना' },
+      { id:'m4', tier:'red', en:'High fever with foul-smelling discharge', hi:'तेज़ बुखार के साथ दुर्गंधयुक्त स्राव' },
+      { id:'m5', tier:'red', en:'Reduced or absent fetal movement', hi:'भ्रूण की हलचल कम या न होना' },
+      { id:'m6', tier:'red', en:'Newborn: floppy, not feeding, or convulsing', hi:'नवजात: सुस्त, दूध नहीं पी रहा, या दौरे' },
+      { id:'m7', tier:'yellow', en:'Swelling of face or hands', hi:'चेहरे या हाथों में सूजन' },
+      { id:'m8', tier:'yellow', en:'Moderate fever', hi:'मध्यम बुखार' },
+      { id:'m9', tier:'yellow', en:'Persistent vomiting in pregnancy', hi:'गर्भावस्था में लगातार उल्टी' },
+      { id:'m10', tier:'yellow', en:'Mild jaundice in newborn', hi:'नवजात में हल्का पीलिया' },
+      { id:'m11', tier:'green', en:'Routine antenatal check due', hi:'नियमित प्रसवपूर्व जांच बाकी' },
+      { id:'m12', tier:'green', en:'Mild round-ligament pain only', hi:'सिर्फ हल्का सामान्य दर्द' },
+    ]
+  },
+  adult: {
+    icon: "🧑",
+    items: [
+      { id:'a1', tier:'red', en:'Unresponsive or altered consciousness', hi:'बेहोश या मानसिक स्थिति बदली हुई' },
+      { id:'a2', tier:'red', en:'Severe difficulty breathing', hi:'सांस लेने में गंभीर कठिनाई' },
+      { id:'a3', tier:'red', en:'Uncontrolled bleeding', hi:'अनियंत्रित रक्तस्राव' },
+      { id:'a4', tier:'red', en:'Unable to walk unaided due to acute illness', hi:'तीव्र बीमारी के कारण बिना सहारे चल नहीं पा रहा' },
+      { id:'a5', tier:'red', en:'Chest pain with sweating', hi:'पसीने के साथ सीने में दर्द' },
+      { id:'a6', tier:'yellow', en:'Persistent high fever', hi:'लगातार तेज़ बुखार' },
+      { id:'a7', tier:'yellow', en:'Moderate dehydration', hi:'मध्यम निर्जलीकरण' },
+      { id:'a8', tier:'yellow', en:'Uncontrolled diabetes symptoms', hi:'अनियंत्रित मधुमेह के लक्षण' },
+      { id:'a9', tier:'yellow', en:'Injury with stable vitals', hi:'चोट लेकिन स्थिर स्थिति' },
+      { id:'a10', tier:'green', en:'Minor ailment', hi:'मामूली बीमारी' },
+      { id:'a11', tier:'green', en:'Stable chronic disease check-in', hi:'स्थिर पुरानी बीमारी की नियमित जांच' },
+    ]
+  }
+};
+const MODULE_LABEL_KEY = { child:'child', maternal:'maternal', adult:'adult' };
+
+/* ---------------- State ---------------- */
+let state = {
+  tab: 'home',
+  online: true,
+  currentModule: null,
+  selected: new Set(),
+  caseCounter: 0,
+  cases: [], // {id, moduleKey, tier, findings:[], synced, viaSms, ts}
+};
+
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=> el.classList.remove('show'), 2400);
+}
+
+function setLang(l){
+  lang = l;
+  document.getElementById('langEn').classList.toggle('active', l==='en');
+  document.getElementById('langHi').classList.toggle('active', l==='hi');
+  document.getElementById('hdrSub').textContent = t('sub');
+  render();
+}
+
+function toggleConnectivity(){
+  state.online = !state.online;
+  const btn = document.getElementById('connToggle');
+  const dot = document.getElementById('connDot');
+  const label = document.getElementById('connLabel');
+  btn.classList.toggle('online', state.online);
+  btn.classList.toggle('offline', !state.online);
+  dot.classList.toggle('on', state.online);
+  dot.classList.toggle('off', !state.online);
+  label.textContent = state.online ? (lang==='en'?'Online':'ऑनलाइन') : (lang==='en'?'Offline':'ऑफ़लाइन');
+  if (state.online) {
+    const queued = state.cases.filter(c => !c.synced);
+    if (queued.length) {
+      toast(t('syncing'));
+      setTimeout(() => {
+        queued.forEach(c => c.synced = true);
+        toast(t('synced'));
+        render();
+      }, 1400);
+    }
+  }
+}
+
+function showTab(tabName){
+  state.tab = tabName;
+  ['tabHome','tabQueue','tabDash'].forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById('tab' + tabName.charAt(0).toUpperCase() + tabName.slice(1)).classList.add('active');
+  state.currentModule = null;
+  state.selected = new Set();
+  render();
+}
+
+function speak(text){
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  }catch(e){ /* speech synthesis unavailable */ }
+}
+
+function openModule(key){
+  state.currentModule = key;
+  state.selected = new Set();
+  state.classified = null;
+  render();
+}
+
+function toggleSymptom(id){
+  if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
+  render();
+}
+
+function classify(){
+  const mod = MODULES[state.currentModule];
+  const chosen = mod.items.filter(i => state.selected.has(i.id));
+  let tier = 'green';
+  if (chosen.some(i => i.tier === 'red')) tier = 'red';
+  else if (chosen.some(i => i.tier === 'yellow')) tier = 'yellow';
+  state.classified = { tier, findings: chosen };
+  render();
+}
+
+function saveCase(){
+  state.caseCounter += 1;
+  const id = 'SE-' + String(100 + state.caseCounter);
+  const tier = state.classified.tier;
+  const viaSms = tier === 'red' && !state.online;
+  const rec = {
+    id, moduleKey: state.currentModule, tier,
+    findings: state.classified.findings.map(f => lang==='en' ? f.en : f.hi),
+    synced: state.online,
+    viaSms,
+    ts: new Date().toLocaleTimeString(),
+  };
+  state.cases.unshift(rec);
+  toast(t('caseSaved') + (viaSms ? ' ' + '📩' : ''));
+  state.currentModule = null;
+  state.selected = new Set();
+  state.classified = null;
+  showTab('queue');
+}
+
+/* ---------------- Rendering ---------------- */
+function render(){
+  const main = document.getElementById('main');
+  if (state.tab === 'home') {
+    if (!state.currentModule) main.innerHTML = renderHome();
+    else if (!state.classified) main.innerHTML = renderChecklist();
+    else main.innerHTML = renderResult();
+  } else if (state.tab === 'queue') {
+    main.innerHTML = renderQueue();
+  } else if (state.tab === 'dash') {
+    main.innerHTML = renderDashboard();
+  }
+}
+
+function renderHome(){
+  return `
+    <h1 class="screen-title">${t('homeTitle')}</h1>
+    <p class="screen-sub">${t('homeSub')}</p>
+    <div class="module-grid">
+      <div class="module-card" onclick="openModule('child')">
+        <div class="icon">👶</div>
+        <div class="label">${t('child')}</div>
+        <div class="desc">${t('childDesc')}</div>
+      </div>
+      <div class="module-card" onclick="openModule('maternal')">
+        <div class="icon">🤰</div>
+        <div class="label">${t('maternal')}</div>
+        <div class="desc">${t('maternalDesc')}</div>
+      </div>
+      <div class="module-card" onclick="openModule('adult')">
+        <div class="icon">🧑</div>
+        <div class="label">${t('adult')}</div>
+        <div class="desc">${t('adultDesc')}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderChecklist(){
+  const mod = MODULES[state.currentModule];
+  const items = mod.items.map(i => {
+    const selected = state.selected.has(i.id);
+    const tierClass = selected ? (i.tier === 'red' ? '' : 'tier-yellow') : '';
+    const label = lang === 'en' ? i.en : i.hi;
+    const tagHtml = i.tier !== 'green' ? `<span class="tag ${i.tier}">${i.tier.toUpperCase()}</span>` : '';
+    return `
+      <div class="symptom-card ${selected ? 'selected' : ''} ${tierClass}" onclick="toggleSymptom('${i.id}')">
+        <div class="chk">${selected ? '✓' : ''}</div>
+        <div class="txt">${label}${tagHtml}</div>
+        <button class="speak-btn" onclick="event.stopPropagation(); speak('${label.replace(/'/g,"\\'")}')" title="${t('speak')}">🔊</button>
+      </div>
+    `;
+  }).join('');
+  return `
+    <div class="back-link" onclick="state.currentModule=null; render();">← ${t('homeBtn')}</div>
+    <h1 class="screen-title">${t(MODULE_LABEL_KEY[state.currentModule])}</h1>
+    <p class="screen-sub">${t('checklistSub')}</p>
+    ${items}
+    <button class="primary-btn" onclick="classify()">${t('classifyBtn')}</button>
+  `;
+}
+
+function renderResult(){
+  const { tier, findings } = state.classified;
+  const badgeIcon = tier === 'red' ? '⚠' : tier === 'yellow' ? '!' : '✓';
+  const titleKey = tier === 'red' ? 'resRedTitle' : tier === 'yellow' ? 'resYellowTitle' : 'resGreenTitle';
+  const actionKey = tier === 'red' ? 'resRedAction' : tier === 'yellow' ? 'resYellowAction' : 'resGreenAction';
+  const findingsHtml = findings.length
+    ? `<ul>${findings.map(f => `<li>${lang==='en'?f.en:f.hi}</li>`).join('')}</ul>`
+    : `<p style="margin:0;color:var(--gray);font-size:12.5px;">—</p>`;
+  let smsHtml = '';
+  if (tier === 'red') {
+    smsHtml = `<div class="sms-banner">📩 <span>${state.online ? t('smsSent') : t('smsQueued')}</span></div>`;
+  }
+  return `
+    <div class="result-screen">
+      <div class="result-badge ${tier}">${badgeIcon}</div>
+      <div class="result-title ${tier}">${t(titleKey)}</div>
+      <div class="result-action">${t(actionKey)}</div>
+      ${smsHtml}
+      <div class="findings-box">
+        <div class="f-title">${t('findingsTitle')}</div>
+        ${findingsHtml}
+      </div>
+      <button class="primary-btn" onclick="saveCase()">${t('saveBtn')}</button>
+      <button class="secondary-btn" onclick="state.currentModule=null; state.classified=null; render();">${t('newCaseBtn')}</button>
+    </div>
+  `;
+}
+
+function renderQueue(){
+  if (!state.cases.length) return `<div class="empty-state">${t('queueEmpty')}</div>`;
+  const rows = state.cases.map(c => {
+    const chip = c.synced
+      ? `<span class="status-chip synced">${t('syncedChip')}</span>`
+      : `<span class="status-chip queued">${t('queuedChip')}</span>`;
+    const smsChip = c.viaSms ? `<span class="status-chip sms" style="margin-left:6px;">${t('smsChip')}</span>` : '';
+    return `
+      <div class="queue-item">
+        <div class="swatch ${c.tier}"></div>
+        <div class="meta">
+          <div class="id">${c.id} · ${t(MODULE_LABEL_KEY[c.moduleKey])}</div>
+          <div class="sub">${c.ts} · ${c.findings.length} finding(s)</div>
+        </div>
+        <div>${chip}${smsChip}</div>
+      </div>
+    `;
+  }).join('');
+  return `<h1 class="screen-title">${t('queueTitle')}</h1>${rows}`;
+}
+
+function renderDashboard(){
+  const total = state.cases.length;
+  const red = state.cases.filter(c=>c.tier==='red').length;
+  const yellow = state.cases.filter(c=>c.tier==='yellow').length;
+  const green = state.cases.filter(c=>c.tier==='green').length;
+  const synced = state.cases.filter(c=>c.synced).length;
+  return `
+    <h1 class="screen-title">${t('dashTitle')}</h1>
+    <p class="screen-sub">${t('dashSub')}</p>
+    <div class="stat-row">
+      <div class="stat-box red"><div class="num">${red}</div><div class="lbl">RED</div></div>
+      <div class="stat-box yellow"><div class="num">${yellow}</div><div class="lbl">YELLOW</div></div>
+      <div class="stat-box green"><div class="num">${green}</div><div class="lbl">GREEN</div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-box"><div class="num">${total}</div><div class="lbl">Total cases</div></div>
+      <div class="stat-box"><div class="num">${synced}/${total || 0}</div><div class="lbl">Synced</div></div>
+    </div>
+    ${total ? renderQueueRowsForDash() : `<div class="empty-state">${t('queueEmpty')}</div>`}
+  `;
+}
+function renderQueueRowsForDash(){
+  return state.cases.map(c => {
+    const chip = c.synced ? `<span class="status-chip synced">${t('syncedChip')}</span>` : `<span class="status-chip queued">${t('queuedChip')}</span>`;
+    return `
+      <div class="queue-item">
+        <div class="swatch ${c.tier}"></div>
+        <div class="meta">
+          <div class="id">${c.id} · ${t(MODULE_LABEL_KEY[c.moduleKey])}</div>
+          <div class="sub">${c.ts}</div>
+        </div>
+        <div>${chip}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+render();
+</script>
+</body>
+</html>
